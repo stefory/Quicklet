@@ -19,25 +19,44 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Build & Publish
+      - name: Run Tests
+        run: dotnet test Quicklet.Tests/Quicklet.Tests.csproj -c Release
+
+      - name: Publish Lite (Framework-Dependent)
+        shell: pwsh
         run: |
-          dotnet publish -c Release -r win-x64 `
+          if (Test-Path "publish-lite") { Remove-Item -Recurse -Force "publish-lite" }
+          dotnet publish Quicklet.csproj -c Release -r win-x64 `
             --self-contained false `
+            -o publish-lite `
             /p:PublishSingleFile=true `
             /p:IncludeNativeLibrariesForSelfExtract=true `
-            /p:ReadyToRun=true
+            /p:PublishReadyToRun=true
 
-      - name: Zip Artifact
+      - name: Publish Standalone (Self-Contained)
+        shell: pwsh
+        run: |
+          if (Test-Path "publish-standalone") { Remove-Item -Recurse -Force "publish-standalone" }
+          dotnet publish Quicklet.csproj -c Release -r win-x64 `
+            --self-contained true `
+            -o publish-standalone `
+            /p:PublishSingleFile=true `
+            /p:IncludeNativeLibrariesForSelfExtract=true `
+            /p:PublishReadyToRun=true
+
+      - name: Zip Artifacts
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          Compress-Archive -Path "bin/Release/net8.0-windows/win-x64/publish/*" `
-                           -DestinationPath "Quicklet-$tag.zip"
+          Compress-Archive -Path "publish-lite/*" -DestinationPath "Quicklet-$tag-lite.zip" -Force
+          Compress-Archive -Path "publish-standalone/*" -DestinationPath "Quicklet-$tag-standalone.zip" -Force
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: Quicklet-*.zip
+          files: |
+            Quicklet-*-lite.zip
+            Quicklet-*-standalone.zip
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

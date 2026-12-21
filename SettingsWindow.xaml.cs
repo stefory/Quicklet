@@ -54,9 +54,16 @@ public partial class SettingsWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        // 适配小屏与高缩放比（如 1080p@150%），防止底部保存按钮被裁切
-        Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.9);
-        Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.9);
+        // 适配小屏与高缩放比（如 1080p@150%），防止底部保存按钮被裁切，并保持居中
+        var workArea = SystemParameters.WorkArea;
+        double maxHeight = workArea.Height * 0.92;
+        double maxWidth = workArea.Width * 0.92;
+        if (MinHeight > maxHeight) MinHeight = maxHeight;
+        if (MinWidth > maxWidth) MinWidth = maxWidth;
+        Height = Math.Min(Height, maxHeight);
+        Width = Math.Min(Width, maxWidth);
+        Left = workArea.Left + (workArea.Width - Width) / 2;
+        Top = workArea.Top + (workArea.Height - Height) / 2;
 
         LoadConfig();
 

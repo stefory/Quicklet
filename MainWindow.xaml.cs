@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Threading;
 using Quicklet.Services;
 using Application = System.Windows.Application;
 
@@ -17,7 +16,25 @@ public partial class MainWindow : Window
     private HwndSource? _hwndSource;
     private Config _config = new();
     private string _currentRegisteredHotkey = string.Empty;
-    private readonly DispatcherTimer _debounceTimer;
+    private static readonly string ConfigFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
+    private DateTime _lastConfigWriteUtc = DateTime.MinValue;
+    private bool _lastAppliedDarkMode;
+
+    private const int MONITOR_DEFAULTTONEAREST = 2;
+    private const int MDT_EFFECTIVE_DPI = 0;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(POINT pt, int dwFlags);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 
     public MainWindow()
     {
@@ -25,17 +42,6 @@ public partial class MainWindow : Window
         
         // 初始隐藏窗口，不显示在任务栏
         this.Visibility = Visibility.Hidden;
-
-        // 初始化搜索防抖定时器 (100ms)
-        _debounceTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(100)
-        };
-        _debounceTimer.Tick += (s, e) =>
-        {
-            _debounceTimer.Stop();
-            PerformUpdateSuggestions();
-        };
         
         // 加载配置并应用主题
         LoadConfig();
@@ -74,20 +80,13 @@ public partial class MainWindow : Window
             var currentScreen = System.Windows.Forms.Screen.FromPoint(mousePos);
             var bounds = currentScreen.WorkingArea;
 
-            // 转换设备无关单位 (DPI)
-            double dpiScaleX = 1.0;
-            double dpiScaleY = 1.0;
-            var source = PresentationSource.FromVisual(this);
-            if (source?.CompositionTarget != null)
-            {
-                dpiScaleX = source.CompositionTarget.TransformFromDevice.M11;
-                dpiScaleY = source.CompositionTarget.TransformFromDevice.M22;
-            }
+            // 转换设备无关单位 (使用光标所在目标显示器的真实 DPI)
+            var (dpiScaleX, dpiScaleY) = GetMonitorDpiScale(mousePos.X, mousePos.Y);
 
-            double screenLeft = bounds.Left * dpiScaleX;
-            double screenTop = bounds.Top * dpiScaleY;
-            double screenWidth = bounds.Width * dpiScaleX;
-            double screenHeight = bounds.Height * dpiScaleY;
+            double screenLeft = bounds.Left / dpiScaleX;
+            double screenTop = bounds.Top / dpiScaleY;
+            double screenWidth = bounds.Width / dpiScaleX;
+            double screenHeight = bounds.Height / dpiScaleY;
 
             this.Left = screenLeft + (screenWidth - this.Width) / 2;
             this.Top = screenTop + screenHeight * 0.15; // 屏幕上方 15% 处
@@ -102,36 +101,50 @@ public partial class MainWindow : Window
         }
     }
 
+    private (double ScaleX, double ScaleY) GetMonitorDpiScale(int pixelX, int pixelY)
+    {
+        try
+        {
+            IntPtr monitor = MonitorFromPoint(new POINT { X = pixelX, Y = pixelY }, MONITOR_DEFAULTTONEAREST);
+            if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, out uint dpiX, out uint dpiY) == 0 && dpiX > 0 && dpiY > 0)
+            {
+                return (dpiX / 96.0, dpiY / 96.0);
+            }
+        }
+        catch { }
+
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget != null)
+        {
+            return (source.CompositionTarget.TransformToDevice.M11, source.CompositionTarget.TransformToDevice.M22);
+        }
+
+        try
+        {
+            using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero);
+            return (g.DpiX / 96.0, g.DpiY / 96.0);
+        }
+        catch
+        {
+            return (1.0, 1.0);
+        }
+    }
+
     private bool IsPositionOnAnyScreen(double left, double top)
     {
         try
         {
-            double dpiScaleX = 1.0;
-            double dpiScaleY = 1.0;
-
-            var source = PresentationSource.FromVisual(this);
-            if (source?.CompositionTarget != null)
-            {
-                dpiScaleX = source.CompositionTarget.TransformToDevice.M11;
-                dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
-            }
-            else
-            {
-                using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero))
-                {
-                    dpiScaleX = g.DpiX / 96.0;
-                    dpiScaleY = g.DpiY / 96.0;
-                }
-            }
-
-            // 将 WPF 设备无关坐标 (DPI) 精准转换为物理像素 (Pixel)
-            int pixelX = (int)(left * dpiScaleX);
-            int pixelY = (int)(top * dpiScaleY);
-            var pt = new System.Drawing.Point(pixelX, pixelY);
-
             foreach (var screen in System.Windows.Forms.Screen.AllScreens)
             {
-                if (screen.WorkingArea.Contains(pt))
+                var wa = screen.WorkingArea;
+                var (scaleX, scaleY) = GetMonitorDpiScale(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2);
+
+                double waLeft = wa.Left / scaleX;
+                double waTop = wa.Top / scaleY;
+                double waRight = wa.Right / scaleX;
+                double waBottom = wa.Bottom / scaleY;
+
+                if (left >= waLeft && left < waRight && top >= waTop && top < waBottom)
                 {
                     return true;
                 }
@@ -141,10 +154,39 @@ public partial class MainWindow : Window
         return false;
     }
 
+    private static DateTime GetConfigLastWriteUtc()
+    {
+        try
+        {
+            return File.Exists(ConfigFilePath) ? File.GetLastWriteTimeUtc(ConfigFilePath) : DateTime.MinValue;
+        }
+        catch
+        {
+            return DateTime.MinValue;
+        }
+    }
+
     public void ShowAndFocus()
     {
-        // 1. 载入最新磁盘配置
-        LoadConfig();
+        // 1. 仅在配置文件修改时间戳变化时重新从磁盘加载，避免每次 Alt+Q 冗余 IO
+        DateTime currentWriteUtc = GetConfigLastWriteUtc();
+        if (currentWriteUtc != _lastConfigWriteUtc)
+        {
+            LoadConfig();
+        }
+        else if (_config.Theme.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+        {
+            bool isDarkNow = ThemeService.IsSystemDarkMode();
+            if (isDarkNow != _lastAppliedDarkMode)
+            {
+                ThemeService.ApplyTheme(this.Resources, _config.Theme);
+                _lastAppliedDarkMode = isDarkNow;
+                if (Application.Current is App app)
+                {
+                    app.UpdateTrayTheme(_config.Theme);
+                }
+            }
+        }
 
         // 2. 显示并激活窗口
         this.Show();
@@ -162,7 +204,6 @@ public partial class MainWindow : Window
 
     public void HideWindow()
     {
-        _debounceTimer.Stop();
         this.Visibility = Visibility.Hidden;
         SearchInput.Text = string.Empty;
 
@@ -189,9 +230,11 @@ public partial class MainWindow : Window
     public void LoadConfig()
     {
         _config = ConfigService.LoadConfig();
+        _lastConfigWriteUtc = GetConfigLastWriteUtc();
 
         // 应用主题色
         ThemeService.ApplyTheme(this.Resources, _config.Theme);
+        _lastAppliedDarkMode = ThemeService.IsDarkTheme(_config.Theme);
 
         // 重新注册全局快捷键
         RegisterOrUpdateHotkey();
@@ -247,26 +290,10 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    // 搜索输入框内容改变，触发表格防抖
+    // 搜索输入框内容改变，同步实时更新建议列表（消除防抖竞态）
     private void SearchInput_TextChanged(object sender, TextChangedEventArgs e)
     {
-        string input = SearchInput.Text.Trim();
-        if (string.IsNullOrEmpty(input))
-        {
-            // 输入框为空时，0ms 立即同步收起，防止防抖异步延迟导致 Divider 和 Footer 误残留显示
-            _debounceTimer.Stop();
-            SuggestionList.ItemsSource = null;
-            SuggestionList.Visibility = Visibility.Collapsed;
-            Divider.Visibility = Visibility.Collapsed;
-            Footer.Visibility = Visibility.Collapsed;
-            PlaceholderText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        PlaceholderText.Visibility = Visibility.Collapsed;
-
-        _debounceTimer.Stop();
-        _debounceTimer.Start();
+        PerformUpdateSuggestions();
     }
 
     private void PerformUpdateSuggestions()
@@ -274,6 +301,7 @@ public partial class MainWindow : Window
         string input = SearchInput.Text.Trim();
         if (string.IsNullOrEmpty(input))
         {
+            SuggestionList.ItemsSource = null;
             SuggestionList.Visibility = Visibility.Collapsed;
             Divider.Visibility = Visibility.Collapsed;
             Footer.Visibility = Visibility.Collapsed;
@@ -325,6 +353,12 @@ public partial class MainWindow : Window
 
     private void OpenBrowser(string url)
     {
+        if (!ConfigService.IsValidUrl(url))
+        {
+            CustomMessageBox.Show(this, $"不安全或无效的链接地址：{url}", "Quicklet 安全提示", "⚠️");
+            return;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo
@@ -342,7 +376,16 @@ public partial class MainWindow : Window
     // 键盘操作拦截
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            HideWindow();
+            if (Application.Current is App app)
+            {
+                app.OpenSettingsWindow();
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             HideWindow();
             e.Handled = true;
@@ -384,7 +427,10 @@ public partial class MainWindow : Window
             if (SuggestionList.Visibility == Visibility.Visible && SuggestionList.SelectedItem is SuggestionItem selected)
             {
                 string currentText = SearchInput.Text.Trim();
-                if (currentText != selected.BadgeText && !string.IsNullOrEmpty(selected.BadgeText) && selected.BadgeText != "默认搜索")
+                if (currentText != selected.BadgeText
+                    && !string.IsNullOrEmpty(selected.BadgeText)
+                    && selected.BadgeText != "默认搜索"
+                    && selected.BadgeText != "直达链接")
                 {
                     SearchInput.Text = selected.BadgeText + " ";
                     SearchInput.CaretIndex = SearchInput.Text.Length;
@@ -413,7 +459,10 @@ public partial class MainWindow : Window
             // 拖动结束后自动记忆保存用户自定义的 Left/Top 屏幕坐标
             _config.WindowLeft = this.Left;
             _config.WindowTop = this.Top;
-            ConfigService.SaveConfig(_config);
+            if (ConfigService.SaveConfig(_config))
+            {
+                _lastConfigWriteUtc = GetConfigLastWriteUtc();
+            }
         }
     }
 

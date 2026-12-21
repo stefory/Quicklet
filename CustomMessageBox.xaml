@@ -22,6 +22,7 @@
         <SolidColorBrush x:Key="SelectedItemBackgroundBrush" Color="#E8F0FE"/>
         <SolidColorBrush x:Key="FooterBackgroundBrush" Color="#F5F5F7"/>
         <SolidColorBrush x:Key="AccentBrush" Color="#007AFF"/>
+        <SolidColorBrush x:Key="PrimaryButtonForegroundBrush" Color="#FFFFFF"/>
 
         <!-- Button Style (Capsule) -->
         <Style TargetType="Button">
@@ -59,7 +60,7 @@
         <!-- Primary Button Style -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonForegroundBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>

@@ -54,6 +54,10 @@ public partial class SettingsWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        // 适配小屏与高缩放比（如 1080p@150%），防止底部保存按钮被裁切
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.9);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.9);
+
         LoadConfig();
 
         // 绑定规则表格
@@ -69,9 +73,13 @@ public partial class SettingsWindow : Window
         {
             RadioLightTheme.IsChecked = true;
         }
-        else
+        else if (_config.Theme.Equals("Dark", StringComparison.OrdinalIgnoreCase))
         {
             RadioDarkTheme.IsChecked = true;
+        }
+        else
+        {
+            RadioAutoTheme.IsChecked = true;
         }
 
         // 应用统一主题
@@ -199,12 +207,19 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private string GetSelectedTheme()
+    {
+        if (RadioAutoTheme?.IsChecked == true) return "Auto";
+        if (RadioLightTheme?.IsChecked == true) return "Light";
+        return "Dark";
+    }
+
     private void Theme_Checked(object sender, RoutedEventArgs e)
     {
-        if (RadioLightTheme == null || RadioDarkTheme == null || HotkeyTextBox == null)
+        if (RadioAutoTheme == null || RadioLightTheme == null || RadioDarkTheme == null || HotkeyTextBox == null)
             return;
 
-        string theme = RadioLightTheme.IsChecked == true ? "Light" : "Dark";
+        string theme = GetSelectedTheme();
         ApplyTheme(theme);
         UpdateHotkeyKeycaps(HotkeyTextBox.Text);
     }
@@ -247,6 +262,10 @@ public partial class SettingsWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        // 先提交表格中正在编辑的单元格与行，防止未按回车直接保存丢失修改
+        RulesDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        RulesDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+
         string hotkey = HotkeyTextBox.Text.Trim();
         if (string.IsNullOrEmpty(hotkey) || hotkey == "请直接按下组合键...")
         {
@@ -271,7 +290,7 @@ public partial class SettingsWindow : Window
         // 保存到 config 实体
         _config.Hotkey = hotkey;
         _config.DefaultSearchUrl = defaultSearch;
-        _config.Theme = RadioLightTheme.IsChecked == true ? "Light" : "Dark";
+        _config.Theme = GetSelectedTheme();
         
         // 过滤空关键字并保存列表
         _config.Keywords = _rules.Where(r => !string.IsNullOrWhiteSpace(r.Keyword)).ToList();
@@ -316,7 +335,7 @@ public partial class SettingsWindow : Window
         HotkeyKeycapsPanel.Children.Clear();
         var parts = hotkey.Split('+');
         
-        string themeSetting = RadioLightTheme.IsChecked == true ? "Light" : "Dark";
+        string themeSetting = GetSelectedTheme();
         bool isDark = ThemeService.IsDarkTheme(themeSetting);
         
         var converter = new BrushConverter();

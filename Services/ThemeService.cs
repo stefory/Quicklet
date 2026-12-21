@@ -52,6 +52,7 @@ public static class ThemeService
         string mouseOverBg = isDark ? "#323035" : "#F1F3F4";  // M3 Hover Surface
         string footerBg = isDark ? "#1C1B1F" : "#FBFCFF";    // M3 Footer Surface
         string accent = isDark ? "#A8C7FA" : "#1A73E8";      // M3 Primary Accent (Google Blue)
+        string primaryButtonFg = isDark ? "#062E6F" : "#FFFFFF"; // High contrast on #A8C7FA in Dark mode
         string segmentedSelected = isDark ? "#3A3A3C" : "#FFFFFF";
 
         var converter = new BrushConverter();
@@ -65,6 +66,7 @@ public static class ThemeService
         SetResource(resources, "MouseOverItemBackgroundBrush", mouseOverBg, converter);
         SetResource(resources, "FooterBackgroundBrush", footerBg, converter);
         SetResource(resources, "AccentBrush", accent, converter);
+        SetResource(resources, "PrimaryButtonForegroundBrush", primaryButtonFg, converter);
         SetResource(resources, "SegmentedSelectedBrush", segmentedSelected, converter);
     }
 

@@ -110,7 +110,20 @@ public static class ConfigService
             {
                 if (key != null)
                 {
-                    return key.GetValue("Quicklet") != null;
+                    var value = key.GetValue("Quicklet") as string;
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        return false;
+                    }
+
+                    string currentPath = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
+                    if (string.IsNullOrEmpty(currentPath))
+                    {
+                        return false;
+                    }
+
+                    string registeredPath = value.Trim().Trim('"');
+                    return string.Equals(registeredPath, currentPath, StringComparison.OrdinalIgnoreCase);
                 }
             }
         }

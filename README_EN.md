@@ -4,9 +4,9 @@
 
 # ⚡ Quicklet
 
-**A minimal, lightning-fast Windows web launcher and parametric search tool**
+**A ~200 KB keyboard-first web bangs & URL router for Windows**
 
-*Zero clutter, keyboard-first — jump to any site or search in one second*
+*Faster than browser bookmarks, 100x lighter than all-in-one launchers — zero plugins, zero bloat.*
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-blue?logo=windows)](https://github.com/stefory/Quicklet)
 [![Framework](https://img.shields.io/badge/Framework-.NET%208%20WPF-purple?logo=dotnet)](https://github.com/stefory/Quicklet)
@@ -46,6 +46,8 @@ Every day we switch to the browser, open a new tab, dig through bookmarks, type 
 
 **Quicklet simplifies it to a single flow**: press **`Alt + Q`**, type an alias plus your query, and press **Enter**.
 
+> **By Design (Non-Goals)**: Quicklet is intentionally **not** an all-in-one launcher — no plugin marketplace, no clipboard manager, no calculator, no local file indexing. If you want a Swiss-army launcher, use PowerToys or Flow Launcher. If you just want a ~200 KB, zero-bloat web bangs & URL router, Quicklet is built for you.
+
 ---
 
 ## 🚀 Key Features
@@ -61,7 +63,7 @@ Every day we switch to the browser, open a new tab, dig through bookmarks, type 
 
 ### 3. 🎯 Smart Search Routing
 * **Comma-separated aliases**: Assign multiple aliases per rule (e.g., `gh, github`, `tr, translate`, `bl, bilibili`).
-* **Fuzzy subsequence matching**: Results are ranked by exact alias → alias prefix → alias/name substring → case-insensitive subsequence (e.g., `gt` matches `Google 翻译`).
+* **Fuzzy subsequence matching**: Results are ranked by exact alias → alias prefix → alias/name substring → case-insensitive subsequence (e.g., `gg` matches `Google`, `bl` matches `bilibili`).
 * **Direct Jump, Parametric Search & URLs**: Type `gh` to open GitHub, `gh wpf` to search GitHub for `wpf`, or paste any `http://`, `https://`, `localhost:port`, or `file:///` link to open it directly.
 * **Default search fallback**: Any non-keyword input falls back to your configured default search engine.
 

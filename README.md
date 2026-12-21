@@ -4,9 +4,9 @@
 
 # ⚡ Quicklet
 
-**极简、极速的 Windows 网页直达与带参搜索效率神器**
+**比浏览器书签更快、比全能启动器更轻的 Windows 纯网页 / URL 极速路由器**
 
-*去除繁杂，键盘优先 — 让网页打开与搜索从数步繁琐缩短至 1 秒按键*
+*不做插件市场，不做全家桶 — 只把「一键直达与带参搜索」做到极致*
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-blue?logo=windows)](https://github.com/stefory/Quicklet)
 [![Framework](https://img.shields.io/badge/Framework-.NET%208%20WPF-purple?logo=dotnet)](https://github.com/stefory/Quicklet)
@@ -49,6 +49,8 @@
 **Quicklet 的解决之道**：
 去除一切繁杂干扰，让搜索回归极简与极速——**按下全局热键 `Alt + Q`，敲入关键字加搜索词，回车即刻直达！**
 
+> **设计克制（Non-Goals）**：Quicklet 无意成为全能桌面启动器，**不会加入插件市场、剪贴板历史、计算器或本地文件全文索引**。如果你需要一站式全家桶，推荐使用 PowerToys Command Palette 或 Flow Launcher；如果你只想要一个 ~200 KB、零打扰的纯网页 / URL 极速入口，Quicklet 就是为此而生。
+
 ---
 
 ## 🚀 核心特点 (Key Features)
@@ -64,7 +66,7 @@
 
 ### 3. 🎯 效率翻倍：多模式智能匹配 (Smart Search Routing)
 * **逗号多别名**：单条规则支持配置多个逗号分隔别名（如 `gh, github`、`tr, translate`、`bl, bilibili`），短码直达更顺手。
-* **模糊子序列匹配**：按优先级智能排序——别名精确匹配 → 别名前缀 → 别名/名称包含 → 不区分大小写子序列匹配（如 `gt` 命中 `Google 翻译`）。
+* **模糊子序列匹配**：按优先级智能排序——别名精确匹配 → 别名前缀 → 别名/名称包含 → 不区分大小写子序列匹配（如 `gg` 命中 `Google`、`bl` 命中 `bilibili`）。
 * **网页直达 & 带参搜索**：输入 `gh` 按 Enter 直达 GitHub 首页；输入 `gh wpf` 直接在 GitHub 搜索 `wpf`；输入网址（`http://`、`https://`、`localhost:port` 或 `file:///`）可直接打开目标链接或本地文件。
 * **默认搜索兜底**：未命中关键字时，自动使用配置的默认搜索引擎（支持 Google、Bilibili、GitHub、百度、必应等）。
 

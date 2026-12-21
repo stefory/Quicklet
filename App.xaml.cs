@@ -15,9 +15,6 @@ public partial class App : Application
     private static Mutex? _mutex;
     private NotifyIcon? _notifyIcon;
 
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
-    private static extern bool DestroyIcon(IntPtr handle);
-
     protected override void OnStartup(StartupEventArgs e)
     {
         // 1. 全局未捕获异常处理
@@ -59,6 +56,15 @@ public partial class App : Application
         catch (Exception ex)
         {
             Debug.WriteLine($"App OnStartup Exception: {ex.Message}");
+            if (_notifyIcon != null)
+            {
+                _notifyIcon.Visible = false;
+                _notifyIcon.Dispose();
+                _notifyIcon = null;
+            }
+            System.Windows.MessageBox.Show($"Quicklet 启动失败: {ex.Message}", "Quicklet 错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            ReleaseMutexSafely();
+            Shutdown();
         }
     }
 
@@ -184,7 +190,7 @@ public partial class App : Application
         }
     }
 
-    private void OpenSettingsWindow()
+    public void OpenSettingsWindow()
     {
         var openWindow = Current.Windows.OfType<SettingsWindow>().FirstOrDefault();
         if (openWindow != null)
@@ -243,6 +249,7 @@ public class QuickletColorTable : ProfessionalColorTable
 
 public class QuickletMenuRenderer : ToolStripProfessionalRenderer
 {
+    private static readonly System.Drawing.Font MenuFont = new("Microsoft YaHei", 9F, System.Drawing.FontStyle.Regular);
     private readonly bool _isDark;
 
     public QuickletMenuRenderer(bool isDark) : base(new QuickletColorTable(isDark))
@@ -255,7 +262,7 @@ public class QuickletMenuRenderer : ToolStripProfessionalRenderer
         if (e.Item == null) return;
 
         e.TextColor = _isDark ? Color.FromArgb(228, 228, 231) : Color.FromArgb(28, 28, 30);
-        e.TextFont = new System.Drawing.Font("Microsoft YaHei", 9F, System.Drawing.FontStyle.Regular);
+        e.TextFont = MenuFont;
         e.TextFormat |= TextFormatFlags.VerticalCenter;
 
         // 计算居中的 Y 坐标偏移以实现完美的上下垂直居中

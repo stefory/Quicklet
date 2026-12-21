@@ -209,7 +209,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Tab 补全 • Enter 打开 • Esc 隐藏" 
+                    <TextBlock Text="Tab 补全 • Enter 打开 • Ctrl+, 设置 • Esc 隐藏" 
                                Foreground="{DynamicResource PlaceholderBrush}" 
                                FontSize="11" 
                                FontFamily="Segoe UI, Microsoft YaHei"

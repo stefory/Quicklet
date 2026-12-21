@@ -10,9 +10,13 @@ public partial class CustomMessageBox : Window
     {
         InitializeComponent();
         
-        if (owner != null)
+        if (owner != null && owner.IsLoaded && owner.IsVisible)
         {
             this.Owner = owner;
+        }
+        else
+        {
+            this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
         TitleTextBlock.Text = title;
